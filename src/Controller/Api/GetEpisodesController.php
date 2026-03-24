@@ -7,14 +7,18 @@ namespace App\Controller\Api;
 use App\Repository\EpisodeRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class GetEpisodesController extends AbstractController
 {
     #[Route('/api/episodes', name: 'api_episodes_list', methods: ['GET'])]
-    public function __invoke(EpisodeRepository $episodeRepository): JsonResponse
+    public function __invoke(Request $request, EpisodeRepository $episodeRepository): JsonResponse
     {
-        $episodes = $episodeRepository->findEpisodesList();
+        $season = $request->query->get('season');
+        $season = $season !== null ? (int) $season : null;
+
+        $episodes = $episodeRepository->findEpisodesList($season);
 
         $data = array_map(
             static function (array $episode): array {

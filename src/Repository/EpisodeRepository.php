@@ -39,16 +39,16 @@ final class EpisodeRepository extends ServiceEntityRepository
      * @return list<array{
      *     id: int,
      *     name: string,
-     *     airDate: DateTimeImmutable,
+     *     airDate: \DateTimeImmutable,
      *     season: int,
      *     number: int,
      *     reviewsCount: int,
      *     averageRating: ?float
      * }>
      */
-    public function findEpisodesList(): array
+    public function findEpisodesList(?int $season = null): array
     {
-        $rows = $this->createQueryBuilder('e')
+        $qb = $this->createQueryBuilder('e')
             ->leftJoin('e.reviews', 'r')
             ->select('e.id AS id')
             ->addSelect('e.name AS name')
@@ -58,9 +58,14 @@ final class EpisodeRepository extends ServiceEntityRepository
             ->addSelect('COUNT(r.id) AS reviewsCount')
             ->addSelect('AVG(r.rating) AS averageRating')
             ->groupBy('e.id')
-            ->orderBy('e.airDate', 'ASC')
-            ->getQuery()
-            ->getResult();
+            ->orderBy('e.airDate', 'ASC');
+
+        if ($season !== null) {
+            $qb->andWhere('e.season = :season')
+                ->setParameter('season', $season);
+        }
+
+        $rows = $qb->getQuery()->getResult();
 
         return array_map(
             static function (array $row): array {

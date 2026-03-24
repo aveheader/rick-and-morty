@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\DTO\CreateReviewRequest;
 use App\Entity\Review;
 use App\Repository\EpisodeRepository;
-use App\DTO\CreateReviewDto;
+use App\Service\Rating\ReviewRatingCalculatorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -24,6 +25,7 @@ final class CreateEpisodeReviewController extends AbstractController
         EpisodeRepository $episodeRepository,
         EntityManagerInterface $entityManager,
         ValidatorInterface $validator,
+        ReviewRatingCalculatorInterface $reviewRatingCalculator,
     ): JsonResponse {
         $episode = $episodeRepository->find($id);
 
@@ -41,10 +43,9 @@ final class CreateEpisodeReviewController extends AbstractController
             ], Response::HTTP_BAD_REQUEST);
         }
 
-        $reviewRequest = new CreateReviewDto();
+        $reviewRequest = new CreateReviewRequest();
         $reviewRequest->author = isset($data['author']) && is_string($data['author']) ? trim($data['author']) : '';
         $reviewRequest->text = isset($data['text']) && is_string($data['text']) ? trim($data['text']) : '';
-        $reviewRequest->rating = isset($data['rating']) ? (float) $data['rating'] : 0.0;
 
         $errors = $validator->validate($reviewRequest);
 
@@ -65,7 +66,7 @@ final class CreateEpisodeReviewController extends AbstractController
             $reviewRequest->author,
             $reviewRequest->text,
             new \DateTimeImmutable(),
-            $reviewRequest->rating,
+            $reviewRatingCalculator->calculate($reviewRequest->text),
             $episode,
         );
 
