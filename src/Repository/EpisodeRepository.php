@@ -50,6 +50,8 @@ final class EpisodeRepository extends ServiceEntityRepository
         ?int $season = null,
         string $sort = 'airDate',
         string $direction = 'asc',
+        int $page = 1,
+        int $limit = 20,
     ): array {
         $allowedSorts = [
             'airDate' => 'e.airDate',
@@ -58,6 +60,7 @@ final class EpisodeRepository extends ServiceEntityRepository
 
         $sortField = $allowedSorts[$sort] ?? 'e.airDate';
         $sortDirection = strtolower($direction) === 'desc' ? 'DESC' : 'ASC';
+        $offset = ($page - 1) * $limit;
 
         $qb = $this->createQueryBuilder('e')
             ->leftJoin('e.reviews', 'r')
@@ -69,7 +72,9 @@ final class EpisodeRepository extends ServiceEntityRepository
             ->addSelect('COUNT(r.id) AS reviewsCount')
             ->addSelect('AVG(r.rating) AS averageRating')
             ->groupBy('e.id')
-            ->orderBy($sortField, $sortDirection);
+            ->orderBy($sortField, $sortDirection)
+            ->setFirstResult($offset)
+            ->setMaxResults($limit);
 
         if ($season !== null) {
             $qb->andWhere('e.season = :season')
@@ -96,5 +101,18 @@ final class EpisodeRepository extends ServiceEntityRepository
             },
             $rows
         );
+    }
+
+    public function countEpisodes(?int $season = null): int
+    {
+        $qb = $this->createQueryBuilder('e')
+            ->select('COUNT(e.id)');
+
+        if ($season !== null) {
+            $qb->andWhere('e.season = :season')
+                ->setParameter('season', $season);
+        }
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
     }
 }

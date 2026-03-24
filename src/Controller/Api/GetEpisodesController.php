@@ -24,9 +24,13 @@ final class GetEpisodesController extends AbstractController
         $direction = $request->query->get('direction', 'asc');
         $direction = is_string($direction) ? $direction : 'asc';
 
-        $episodes = $episodeRepository->findEpisodesList($season, $sort, $direction);
+        $page = max(1, (int) $request->query->get('page', 1));
+        $limit = max(1, min(50, (int) $request->query->get('limit', 20)));
 
-        $data = array_map(
+        $episodes = $episodeRepository->findEpisodesList($season, $sort, $direction, $page, $limit);
+        $total = $episodeRepository->countEpisodes($season);
+
+        $items = array_map(
             static function (array $episode): array {
                 return [
                     'id' => $episode['id'],
@@ -41,6 +45,14 @@ final class GetEpisodesController extends AbstractController
             $episodes
         );
 
-        return new JsonResponse($data);
+        return new JsonResponse([
+            'items' => $items,
+            'pagination' => [
+                'page' => $page,
+                'limit' => $limit,
+                'total' => $total,
+                'pages' => (int) ceil($total / $limit),
+            ],
+        ]);
     }
 }
