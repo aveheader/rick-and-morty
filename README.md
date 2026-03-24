@@ -175,26 +175,6 @@ make bash
 make chown
 ```
 
-Проверка списка роутов:
-
-```bash
-docker compose exec php php bin/console debug:router
-```
-
-Проверка схемы Doctrine:
-
-```bash
-docker compose exec php php bin/console doctrine:schema:validate
-```
-
-Проверка количества записей:
-
-```bash
-docker compose exec php php bin/console doctrine:query:sql "SELECT COUNT(*) FROM characters"
-docker compose exec php php bin/console doctrine:query:sql "SELECT COUNT(*) FROM episodes"
-docker compose exec php php bin/console doctrine:query:sql "SELECT COUNT(*) FROM reviews"
-```
-
 ## Примеры API-запросов
 
 ### Создание отзыва
