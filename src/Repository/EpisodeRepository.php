@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Episode;
-use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 final class EpisodeRepository extends ServiceEntityRepository
@@ -54,6 +54,7 @@ final class EpisodeRepository extends ServiceEntityRepository
         int $limit = 20,
         ?\DateTimeImmutable $dateFrom = null,
         ?\DateTimeImmutable $dateTo = null,
+        ?int $characterId = null,
     ): array {
         $allowedSorts = [
             'airDate' => 'e.airDate',
@@ -71,27 +72,14 @@ final class EpisodeRepository extends ServiceEntityRepository
             ->addSelect('e.airDate AS airDate')
             ->addSelect('e.season AS season')
             ->addSelect('e.number AS number')
-            ->addSelect('COUNT(r.id) AS reviewsCount')
+            ->addSelect('COUNT(DISTINCT r.id) AS reviewsCount')
             ->addSelect('AVG(r.rating) AS averageRating')
             ->groupBy('e.id')
             ->orderBy($sortField, $sortDirection)
             ->setFirstResult($offset)
             ->setMaxResults($limit);
 
-        if ($season !== null) {
-            $qb->andWhere('e.season = :season')
-                ->setParameter('season', $season);
-        }
-
-        if ($dateFrom !== null) {
-            $qb->andWhere('e.airDate >= :dateFrom')
-                ->setParameter('dateFrom', $dateFrom);
-        }
-
-        if ($dateTo !== null) {
-            $qb->andWhere('e.airDate <= :dateTo')
-                ->setParameter('dateTo', $dateTo);
-        }
+        $this->applyFilters($qb, $season, $dateFrom, $dateTo, $characterId);
 
         if ($sortField !== 'e.airDate') {
             $qb->addOrderBy('e.airDate', 'ASC');
@@ -119,10 +107,23 @@ final class EpisodeRepository extends ServiceEntityRepository
         ?int $season = null,
         ?\DateTimeImmutable $dateFrom = null,
         ?\DateTimeImmutable $dateTo = null,
+        ?int $characterId = null,
     ): int {
         $qb = $this->createQueryBuilder('e')
-            ->select('COUNT(e.id)');
+            ->select('COUNT(DISTINCT e.id)');
 
+        $this->applyFilters($qb, $season, $dateFrom, $dateTo, $characterId);
+
+        return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    private function applyFilters(
+        QueryBuilder $qb,
+        ?int $season,
+        ?\DateTimeImmutable $dateFrom,
+        ?\DateTimeImmutable $dateTo,
+        ?int $characterId,
+    ): void {
         if ($season !== null) {
             $qb->andWhere('e.season = :season')
                 ->setParameter('season', $season);
@@ -138,6 +139,10 @@ final class EpisodeRepository extends ServiceEntityRepository
                 ->setParameter('dateTo', $dateTo);
         }
 
-        return (int) $qb->getQuery()->getSingleScalarResult();
+        if ($characterId !== null) {
+            $qb->innerJoin('e.characters', 'c_filter')
+                ->andWhere('c_filter.id = :characterId')
+                ->setParameter('characterId', $characterId);
+        }
     }
 }

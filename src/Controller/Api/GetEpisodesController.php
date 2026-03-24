@@ -30,6 +30,9 @@ final class GetEpisodesController extends AbstractController
         $dateFrom = $this->parseDate($request->query->get('dateFrom'));
         $dateTo = $this->parseDate($request->query->get('dateTo'));
 
+        $characterId = $request->query->get('characterId');
+        $characterId = $characterId !== null ? (int) $characterId : null;
+
         $episodes = $episodeRepository->findEpisodesList(
             $season,
             $sort,
@@ -38,9 +41,15 @@ final class GetEpisodesController extends AbstractController
             $limit,
             $dateFrom,
             $dateTo,
+            $characterId,
         );
 
-        $total = $episodeRepository->countEpisodes($season, $dateFrom, $dateTo);
+        $total = $episodeRepository->countEpisodes(
+            $season,
+            $dateFrom,
+            $dateTo,
+            $characterId,
+        );
 
         $items = array_map(
             static function (array $episode): array {
