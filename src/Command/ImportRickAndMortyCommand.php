@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Service\RickAndMortyImportService;
+use App\Service\Import\RickAndMortyImportService;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -12,9 +12,9 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 #[AsCommand(
     name: 'app:import:rick-and-morty',
-    description: 'Imports episodes and characters from the Rick and Morty API.',
+    description: 'Import characters and episodes from Rick and Morty API.',
 )]
-final class RickAndMortyImportCommand extends Command
+final class ImportRickAndMortyCommand extends Command
 {
     public function __construct(
         private readonly RickAndMortyImportService $importService,

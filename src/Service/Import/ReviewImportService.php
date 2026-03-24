@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Service;
+namespace App\Service\Import;
 
 use App\Entity\Episode;
 use App\Entity\Review;
 use App\Repository\EpisodeRepository;
+use App\Service\Rating\ReviewRatingCalculatorInterface;
 use Doctrine\ORM\EntityManagerInterface;
 use Faker\Factory;
 use Faker\Generator;
@@ -35,20 +36,14 @@ final readonly class ReviewImportService
         foreach ($episodeIds as $episodeId) {
             $episode = $this->episodeRepository->find($episodeId);
 
-            if (!$episode instanceof Episode) {
-                continue;
-            }
-
-            if ($episode->getReviews()->count() > 0) {
+            if (!$episode instanceof Episode || $episode->getReviews()->count() > 0) {
                 continue;
             }
 
             $reviewsCount = random_int(50, 500);
 
             for ($i = 0; $i < $reviewsCount; ++$i) {
-                $review = $this->createReview($episode, $reviewTexts);
-
-                $this->entityManager->persist($review);
+                $this->entityManager->persist($this->createReview($episode, $reviewTexts));
                 ++$processedReviews;
 
                 if ($processedReviews % self::BATCH_SIZE === 0) {
