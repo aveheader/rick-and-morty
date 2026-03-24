@@ -27,8 +27,20 @@ final class GetEpisodesController extends AbstractController
         $page = max(1, (int) $request->query->get('page', 1));
         $limit = max(1, min(50, (int) $request->query->get('limit', 20)));
 
-        $episodes = $episodeRepository->findEpisodesList($season, $sort, $direction, $page, $limit);
-        $total = $episodeRepository->countEpisodes($season);
+        $dateFrom = $this->parseDate($request->query->get('dateFrom'));
+        $dateTo = $this->parseDate($request->query->get('dateTo'));
+
+        $episodes = $episodeRepository->findEpisodesList(
+            $season,
+            $sort,
+            $direction,
+            $page,
+            $limit,
+            $dateFrom,
+            $dateTo,
+        );
+
+        $total = $episodeRepository->countEpisodes($season, $dateFrom, $dateTo);
 
         $items = array_map(
             static function (array $episode): array {
@@ -54,5 +66,16 @@ final class GetEpisodesController extends AbstractController
                 'pages' => (int) ceil($total / $limit),
             ],
         ]);
+    }
+
+    private function parseDate(mixed $value): ?\DateTimeImmutable
+    {
+        if (!is_string($value) || $value === '') {
+            return null;
+        }
+
+        $date = \DateTimeImmutable::createFromFormat('Y-m-d', $value);
+
+        return $date !== false ? $date : null;
     }
 }

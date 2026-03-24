@@ -52,6 +52,8 @@ final class EpisodeRepository extends ServiceEntityRepository
         string $direction = 'asc',
         int $page = 1,
         int $limit = 20,
+        ?\DateTimeImmutable $dateFrom = null,
+        ?\DateTimeImmutable $dateTo = null,
     ): array {
         $allowedSorts = [
             'airDate' => 'e.airDate',
@@ -81,6 +83,16 @@ final class EpisodeRepository extends ServiceEntityRepository
                 ->setParameter('season', $season);
         }
 
+        if ($dateFrom !== null) {
+            $qb->andWhere('e.airDate >= :dateFrom')
+                ->setParameter('dateFrom', $dateFrom);
+        }
+
+        if ($dateTo !== null) {
+            $qb->andWhere('e.airDate <= :dateTo')
+                ->setParameter('dateTo', $dateTo);
+        }
+
         if ($sortField !== 'e.airDate') {
             $qb->addOrderBy('e.airDate', 'ASC');
         }
@@ -103,14 +115,27 @@ final class EpisodeRepository extends ServiceEntityRepository
         );
     }
 
-    public function countEpisodes(?int $season = null): int
-    {
+    public function countEpisodes(
+        ?int $season = null,
+        ?\DateTimeImmutable $dateFrom = null,
+        ?\DateTimeImmutable $dateTo = null,
+    ): int {
         $qb = $this->createQueryBuilder('e')
             ->select('COUNT(e.id)');
 
         if ($season !== null) {
             $qb->andWhere('e.season = :season')
                 ->setParameter('season', $season);
+        }
+
+        if ($dateFrom !== null) {
+            $qb->andWhere('e.airDate >= :dateFrom')
+                ->setParameter('dateFrom', $dateFrom);
+        }
+
+        if ($dateTo !== null) {
+            $qb->andWhere('e.airDate <= :dateTo')
+                ->setParameter('dateTo', $dateTo);
         }
 
         return (int) $qb->getQuery()->getSingleScalarResult();
