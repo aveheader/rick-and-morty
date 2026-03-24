@@ -46,8 +46,19 @@ final class EpisodeRepository extends ServiceEntityRepository
      *     averageRating: ?float
      * }>
      */
-    public function findEpisodesList(?int $season = null): array
-    {
+    public function findEpisodesList(
+        ?int $season = null,
+        string $sort = 'airDate',
+        string $direction = 'asc',
+    ): array {
+        $allowedSorts = [
+            'airDate' => 'e.airDate',
+            'averageRating' => 'averageRating',
+        ];
+
+        $sortField = $allowedSorts[$sort] ?? 'e.airDate';
+        $sortDirection = strtolower($direction) === 'desc' ? 'DESC' : 'ASC';
+
         $qb = $this->createQueryBuilder('e')
             ->leftJoin('e.reviews', 'r')
             ->select('e.id AS id')
@@ -58,11 +69,15 @@ final class EpisodeRepository extends ServiceEntityRepository
             ->addSelect('COUNT(r.id) AS reviewsCount')
             ->addSelect('AVG(r.rating) AS averageRating')
             ->groupBy('e.id')
-            ->orderBy('e.airDate', 'ASC');
+            ->orderBy($sortField, $sortDirection);
 
         if ($season !== null) {
             $qb->andWhere('e.season = :season')
                 ->setParameter('season', $season);
+        }
+
+        if ($sortField !== 'e.airDate') {
+            $qb->addOrderBy('e.airDate', 'ASC');
         }
 
         $rows = $qb->getQuery()->getResult();

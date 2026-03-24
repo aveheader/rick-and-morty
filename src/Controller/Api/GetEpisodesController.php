@@ -18,7 +18,13 @@ final class GetEpisodesController extends AbstractController
         $season = $request->query->get('season');
         $season = $season !== null ? (int) $season : null;
 
-        $episodes = $episodeRepository->findEpisodesList($season);
+        $sort = $request->query->get('sort', 'airDate');
+        $sort = is_string($sort) ? $sort : 'airDate';
+
+        $direction = $request->query->get('direction', 'asc');
+        $direction = is_string($direction) ? $direction : 'asc';
+
+        $episodes = $episodeRepository->findEpisodesList($season, $sort, $direction);
 
         $data = array_map(
             static function (array $episode): array {
