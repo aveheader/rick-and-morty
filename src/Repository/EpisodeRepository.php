@@ -33,4 +33,47 @@ final class EpisodeRepository extends ServiceEntityRepository
                 ->getSingleColumnResult()
         );
     }
+
+    /**
+     * @return list<array{
+     *     id: int,
+     *     name: string,
+     *     airDate: \DateTimeImmutable,
+     *     season: int,
+     *     number: int,
+     *     reviewsCount: int,
+     *     averageRating: ?float
+     * }>
+     */
+    public function findEpisodesList(): array
+    {
+        $rows = $this->createQueryBuilder('e')
+            ->leftJoin('e.reviews', 'r')
+            ->select('e.id AS id')
+            ->addSelect('e.name AS name')
+            ->addSelect('e.airDate AS airDate')
+            ->addSelect('e.season AS season')
+            ->addSelect('e.number AS number')
+            ->addSelect('COUNT(r.id) AS reviewsCount')
+            ->addSelect('AVG(r.rating) AS averageRating')
+            ->groupBy('e.id')
+            ->orderBy('e.airDate', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return array_map(
+            static function (array $row): array {
+                return [
+                    'id' => (int) $row['id'],
+                    'name' => (string) $row['name'],
+                    'airDate' => $row['airDate'],
+                    'season' => (int) $row['season'],
+                    'number' => (int) $row['number'],
+                    'reviewsCount' => (int) $row['reviewsCount'],
+                    'averageRating' => $row['averageRating'] !== null ? round((float) $row['averageRating'], 1) : null,
+                ];
+            },
+            $rows
+        );
+    }
 }
