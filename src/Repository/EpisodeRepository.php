@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Entity\Episode;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -38,7 +39,7 @@ final class EpisodeRepository extends ServiceEntityRepository
      * @return list<array{
      *     id: int,
      *     name: string,
-     *     airDate: \DateTimeImmutable,
+     *     airDate: DateTimeImmutable,
      *     season: int,
      *     number: int,
      *     reviewsCount: int,
