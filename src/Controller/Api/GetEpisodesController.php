@@ -4,51 +4,38 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
+use App\DTO\GetReviewListQueryDTO;
 use App\Repository\EpisodeRepository;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Attribute\MapQueryString;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class GetEpisodesController extends AbstractController
 {
     #[Route('/api/episodes', name: 'api_episodes_list', methods: ['GET'])]
-    public function __invoke(Request $request, EpisodeRepository $episodeRepository): JsonResponse
-    {
-        $season = $request->query->get('season');
-        $season = $season !== null ? (int) $season : null;
-
-        $sort = $request->query->get('sort', 'airDate');
-        $sort = is_string($sort) ? $sort : 'airDate';
-
-        $direction = $request->query->get('direction', 'asc');
-        $direction = is_string($direction) ? $direction : 'asc';
-
-        $page = max(1, (int) $request->query->get('page', 1));
-        $limit = max(1, min(50, (int) $request->query->get('limit', 20)));
-
-        $dateFrom = $this->parseDate($request->query->get('dateFrom'));
-        $dateTo = $this->parseDate($request->query->get('dateTo'));
-
-        $characterId = $request->query->get('characterId');
-        $characterId = $characterId !== null ? (int) $characterId : null;
-
+    public function __invoke(
+        #[MapQueryString(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
+        GetReviewListQueryDTO $requestQuery,
+        EpisodeRepository $episodeRepository,
+    ): JsonResponse {
         $episodes = $episodeRepository->findEpisodesList(
-            $season,
-            $sort,
-            $direction,
-            $page,
-            $limit,
-            $dateFrom,
-            $dateTo,
-            $characterId,
+            $requestQuery->season,
+            $requestQuery->sortField,
+            $requestQuery->sortDirection,
+            $requestQuery->page,
+            $requestQuery->perPage,
+            $requestQuery->dateFrom,
+            $requestQuery->dateTo,
+            $requestQuery->characterId,
         );
 
         $total = $episodeRepository->countEpisodes(
-            $season,
-            $dateFrom,
-            $dateTo,
-            $characterId,
+            $requestQuery->season,
+            $requestQuery->dateFrom,
+            $requestQuery->dateTo,
+            $requestQuery->characterId,
         );
 
         $items = array_map(
@@ -66,25 +53,14 @@ final class GetEpisodesController extends AbstractController
             $episodes
         );
 
-        return new JsonResponse([
+        return $this->json([
             'items' => $items,
             'pagination' => [
-                'page' => $page,
-                'limit' => $limit,
+                'page' => $requestQuery->page,
+                'limit' => $requestQuery->perPage,
                 'total' => $total,
-                'pages' => (int) ceil($total / $limit),
+                'pages' => (int) ceil($total / $requestQuery->perPage),
             ],
         ]);
-    }
-
-    private function parseDate(mixed $value): ?\DateTimeImmutable
-    {
-        if (!is_string($value) || $value === '') {
-            return null;
-        }
-
-        $date = \DateTimeImmutable::createFromFormat('Y-m-d', $value);
-
-        return $date !== false ? $date : null;
     }
 }

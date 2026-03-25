@@ -66,6 +66,10 @@ final class EpisodeRepository extends ServiceEntityRepository
         $offset = ($page - 1) * $limit;
 
         $qb = $this->createQueryBuilder('e')
+            // Средний рейтинг считается на лету через AVG по отзывам.
+            // Для реального проектного решения лучше хранить это значение в сущности Episode
+            // и актуализировать при изменении отзывов, но здесь выбран
+            // более простой вариант без денормализации.
             ->leftJoin('e.reviews', 'r')
             ->select('e.id AS id')
             ->addSelect('e.name AS name')

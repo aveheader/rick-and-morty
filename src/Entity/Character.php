@@ -32,6 +32,12 @@ final class Character
     #[ORM\Column(type: Types::STRING, length: 255, nullable: true)]
     private ?string $url = null;
 
+    public function __construct(int $externalId, string $name)
+    {
+        $this->externalId = $externalId;
+        $this->name = $name;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

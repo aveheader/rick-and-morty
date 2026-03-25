@@ -4,25 +4,16 @@ declare(strict_types=1);
 
 namespace App\Controller\Api;
 
-use App\Repository\EpisodeRepository;
+use App\Entity\Episode;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final class GetEpisodeController extends AbstractController
 {
     #[Route('/api/episodes/{id}', name: 'api_episode_show', methods: ['GET'])]
-    public function __invoke(int $id, EpisodeRepository $episodeRepository): JsonResponse
+    public function __invoke(Episode $episode): JsonResponse
     {
-        $episode = $episodeRepository->find($id);
-
-        if ($episode === null) {
-            return $this->json([
-                'message' => 'Episode not found.',
-            ], Response::HTTP_NOT_FOUND);
-        }
-
         $reviews = $episode->getReviews()->toArray();
 
         usort(
