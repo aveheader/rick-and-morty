@@ -26,7 +26,7 @@ final class CreateEpisodeReviewController extends AbstractController
 
     #[Route('/api/episodes/{id}/reviews', name: 'api_episode_review_create', methods: ['POST'])]
     public function __invoke(
-        Episode $episode, // современные symfony умеют вот так))
+        Episode $episode,
         #[MapRequestPayload(validationFailedStatusCode: Response::HTTP_BAD_REQUEST)]
         CreateReviewRequestDTO $request,
     ): JsonResponse {
