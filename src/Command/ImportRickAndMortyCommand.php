@@ -48,6 +48,8 @@ final class ImportRickAndMortyCommand extends Command
             $charactersByUrl[$character->url] = $this->importCharacter($character);
         }
 
+        $this->entityManager->flush();
+
         $io->comment('Characters import completed');
 
         $io->comment('Import episodes...');
@@ -56,6 +58,8 @@ final class ImportRickAndMortyCommand extends Command
         foreach ($io->progressIterate($this->apiClient->fetchAllEpisodes()) as $episode) {
             $this->importEpisode($episode, $charactersByUrl);
         }
+
+        $this->entityManager->flush();
 
         $io->comment('Episodes import completed');
 
@@ -69,18 +73,13 @@ final class ImportRickAndMortyCommand extends Command
         $characterEntity = $this->characterRepository->findOneByExternalId($character->id);
 
         if ($characterEntity === null) {
-            $characterEntity = new Character();
-            $characterEntity->setExternalId($character->id);
-
+            $characterEntity = new Character($character->id, $character->name);
             $this->entityManager->persist($characterEntity);
         }
 
-        $characterEntity->setName($character->name);
         $characterEntity->setGender($character->gender);
         $characterEntity->setStatus($character->status);
         $characterEntity->setUrl($character->url);
-
-        $this->entityManager->flush();
 
         return $characterEntity;
     }
@@ -92,19 +91,25 @@ final class ImportRickAndMortyCommand extends Command
     {
         $episodeEntity = $this->episodeRepository->findOneByExternalId($episode->id);
 
+        [$season, $number] = $this->parseEpisodeCode($episode->episode);
+        $airDate = $this->parseAirDate($episode->air_date);
+
         if ($episodeEntity === null) {
-            $episodeEntity = new Episode();
-            $episodeEntity->setExternalId($episode->id);
+            $episodeEntity = new Episode(
+                $episode->id,
+                $episode->name,
+                $airDate,
+                $season,
+                $number,
+            );
 
             $this->entityManager->persist($episodeEntity);
+        } else {
+            $episodeEntity->setName($episode->name);
+            $episodeEntity->setAirDate($airDate);
+            $episodeEntity->setSeason($season);
+            $episodeEntity->setNumber($number);
         }
-
-        [$season, $number] = $this->parseEpisodeCode($episode->episode);
-
-        $episodeEntity->setName($episode->name);
-        $episodeEntity->setAirDate($this->parseAirDate($episode->air_date)); // кажется, будто можно было и строкой даты хранить как в источнике
-        $episodeEntity->setSeason($season);
-        $episodeEntity->setNumber($number);
 
         $characters = $episodeEntity->getCharacters();
         $characters->clear();
@@ -120,8 +125,6 @@ final class ImportRickAndMortyCommand extends Command
                 $characters->add($character);
             }
         }
-
-        $this->entityManager->flush();
 
         return $episodeEntity;
     }

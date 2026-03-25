@@ -158,7 +158,7 @@ docker compose exec php php bin/console app:import:rick-and-morty --no-debug
 Импорт отзывов:
 
 ```bash
-docker compose exec php php bin/console app:import:reviews --no-debug
+docker compose exec php php bin/console app:import:reviews data/rick_and_morty_reviews_50000_clean.json --no-debug
 ```
 
 ## Полезные команды
