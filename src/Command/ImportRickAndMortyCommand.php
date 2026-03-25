@@ -4,12 +4,22 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Service\Import\RickAndMortyImportService;
+use App\Entity\Character;
+use App\Entity\Episode;
+use App\Integration\RickAndMortyAPI\DTO\RickAndMortyApiResponseCharacterDTO;
+use App\Integration\RickAndMortyAPI\DTO\RickAndMortyApiResponseEpisodeDTO;
+use App\Integration\RickAndMortyAPI\RickAndMortyApiClient;
+use App\Repository\CharacterRepository;
+use App\Repository\EpisodeRepository;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Console\Style\SymfonyStyle;
 
+// Реализовать запуск команды по крону, но импортировать все данные каждый раз не имеет смысла,
+// В реальном проекте необходимо реализовать импорт эпизодов и персонажей, которых нет еще в БД проекта.
 #[AsCommand(
     name: 'app:import:rick-and-morty',
     description: 'Import characters and episodes from Rick and Morty API.',
@@ -17,25 +27,125 @@ use Symfony\Component\Console\Output\OutputInterface;
 final class ImportRickAndMortyCommand extends Command
 {
     public function __construct(
-        private readonly RickAndMortyImportService $importService,
+        private readonly RickAndMortyApiClient $apiClient,
+        private readonly CharacterRepository $characterRepository,
+        private readonly EpisodeRepository $episodeRepository,
+        private readonly EntityManagerInterface $entityManager,
     ) {
         parent::__construct();
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $output->writeln('<info>Import started.</info>');
+        $io = new SymfonyStyle($input, $output);
 
-        try {
-            $this->importService->import();
-        } catch (\Throwable $exception) {
-            $output->writeln(sprintf('<error>%s</error>', $exception->getMessage()));
+        $io->comment('Import characters...');
 
-            return Command::FAILURE;
+        $charactersByUrl = [];
+
+        /** @var RickAndMortyApiResponseCharacterDTO $character */
+        foreach ($io->progressIterate($this->apiClient->fetchAllCharacters()) as $character) {
+            $charactersByUrl[$character->url] = $this->importCharacter($character);
         }
 
-        $output->writeln('<info>Import finished successfully.</info>');
+        $io->comment('Characters import completed');
+
+        $io->comment('Import episodes...');
+
+        /** @var RickAndMortyApiResponseEpisodeDTO $episode */
+        foreach ($io->progressIterate($this->apiClient->fetchAllEpisodes()) as $episode) {
+            $this->importEpisode($episode, $charactersByUrl);
+        }
+
+        $io->comment('Episodes import completed');
+
+        $io->success('All done!');
 
         return Command::SUCCESS;
+    }
+
+    private function importCharacter(RickAndMortyApiResponseCharacterDTO $character): Character
+    {
+        $characterEntity = $this->characterRepository->findOneByExternalId($character->id);
+
+        if ($characterEntity === null) {
+            $characterEntity = new Character();
+            $characterEntity->setExternalId($character->id);
+
+            $this->entityManager->persist($characterEntity);
+        }
+
+        $characterEntity->setName($character->name);
+        $characterEntity->setGender($character->gender);
+        $characterEntity->setStatus($character->status);
+        $characterEntity->setUrl($character->url);
+
+        $this->entityManager->flush();
+
+        return $characterEntity;
+    }
+
+    /**
+     * @param array<string, Character> $charactersByUrl
+     */
+    private function importEpisode(RickAndMortyApiResponseEpisodeDTO $episode, array $charactersByUrl): Episode
+    {
+        $episodeEntity = $this->episodeRepository->findOneByExternalId($episode->id);
+
+        if ($episodeEntity === null) {
+            $episodeEntity = new Episode();
+            $episodeEntity->setExternalId($episode->id);
+
+            $this->entityManager->persist($episodeEntity);
+        }
+
+        [$season, $number] = $this->parseEpisodeCode($episode->episode);
+
+        $episodeEntity->setName($episode->name);
+        $episodeEntity->setAirDate($this->parseAirDate($episode->air_date)); // кажется, будто можно было и строкой даты хранить как в источнике
+        $episodeEntity->setSeason($season);
+        $episodeEntity->setNumber($number);
+
+        $characters = $episodeEntity->getCharacters();
+        $characters->clear();
+
+        foreach ($episode->characters as $characterUrl) {
+            $character = $charactersByUrl[$characterUrl] ?? null;
+
+            if ($character === null) {
+                continue;
+            }
+
+            if (!$characters->contains($character)) {
+                $characters->add($character);
+            }
+        }
+
+        $this->entityManager->flush();
+
+        return $episodeEntity;
+    }
+
+    /**
+     * @return array{0:int, 1:int}
+     */
+    private function parseEpisodeCode(string $episodeCode): array
+    {
+        if (!preg_match('/^S(\d{2})E(\d{2})$/', $episodeCode, $matches)) {
+            throw new \RuntimeException(sprintf('Invalid episode code "%s".', $episodeCode));
+        }
+
+        return [(int) $matches[1], (int) $matches[2]];
+    }
+
+    private function parseAirDate(string $airDate): \DateTimeImmutable
+    {
+        $date = \DateTimeImmutable::createFromFormat('F j, Y', $airDate);
+
+        if ($date === false) {
+            throw new \RuntimeException(sprintf('Invalid air date "%s".', $airDate));
+        }
+
+        return $date;
     }
 }

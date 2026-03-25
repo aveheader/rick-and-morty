@@ -1,3 +1,4 @@
+
 # yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
 
 parameters:
@@ -14,12 +15,7 @@ services:
     Sentiment\Analyzer: ~
 
     App\Service\Rating\RandomReviewRatingCalculator: ~
-
     App\Service\Rating\SentimentReviewRatingCalculator: ~
 
-    App\Service\Rating\ReviewRatingCalculatorSelector:
-        arguments:
-            $defaultCalculator: '%app.review_rating_calculator%'
-
     App\Service\Rating\ReviewRatingCalculatorInterface:
-        factory: ['@App\Service\Rating\ReviewRatingCalculatorSelector', 'getCalculator']
+        alias: App\Service\Rating\SentimentReviewRatingCalculator

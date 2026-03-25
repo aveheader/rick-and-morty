@@ -43,8 +43,18 @@ final class Episode
     #[ORM\OneToMany(targetEntity: Review::class, mappedBy: 'episode', cascade: ['persist', 'remove'], orphanRemoval: true)]
     private Collection $reviews;
 
-    public function __construct()
-    {
+    public function __construct(
+        int $externalId,
+        string $name,
+        \DateTimeImmutable $airDate,
+        int $season,
+        int $number,
+    ) {
+        $this->externalId = $externalId;
+        $this->name = $name;
+        $this->airDate = $airDate;
+        $this->season = $season;
+        $this->number = $number;
         $this->characters = new ArrayCollection();
         $this->reviews = new ArrayCollection();
     }
